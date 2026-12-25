@@ -1,40 +1,95 @@
 package com.example.order_service.exception;
 
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
+
+
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
 
+
     @ExceptionHandler(OrderNotFoundException.class)
-    public ResponseEntity<Map<String, String>> handleOrderNotFound(
-            OrderNotFoundException exception) {
-
-        Map<String, String> response = new HashMap<>();
-        response.put("message", exception.getMessage());
-
-        return new ResponseEntity<>(response, HttpStatus.NOT_FOUND);
+    public ResponseEntity<Map<String, Object>> handleOrderNotFound(
+            OrderNotFoundException exception
+    ) {
+        return errorResponse(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
+    @ExceptionHandler(ProductNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleProductNotFound(
+            ProductNotFoundException exception
+    ) {
+        return errorResponse(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    @ExceptionHandler(InsufficientStockException.class)
+    public ResponseEntity<Map<String, Object>> handleInsufficientStock(
+            InsufficientStockException exception
+    ) {
+        return errorResponse(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    @ExceptionHandler(ProductServiceUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> handleProductServiceUnavailable(
+            ProductServiceUnavailableException exception
+    ) {
+        return errorResponse(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
+    }
+
+    @ExceptionHandler(PaymentCreationException.class)
+    public ResponseEntity<Map<String, Object>> handlePaymentCreationFailure(
+            PaymentCreationException exception
+    ) {
+        Map<String, Object> response = errorBody(
+                exception.getHttpStatus(),
+                exception.getMessage()
+        );
+        response.put("orderId", exception.getOrderId());
+
+        return new ResponseEntity<>(response, exception.getHttpStatus());
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, String>> handleValidationErrors(
-            MethodArgumentNotValidException exception) {
+    public ResponseEntity<Map<String, Object>> handleInvalidOrder(
+            MethodArgumentNotValidException exception
+    ) {
+        return errorResponse(HttpStatus.BAD_REQUEST, "Invalid order request");
+    }
 
-        Map<String, String> errors = new HashMap<>();
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String, Object>> handleException(
+            Exception exception
+    ) {
+        return errorResponse(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "An unexpected order error occurred"
+        );
+    }
 
-        exception.getBindingResult()
-                .getFieldErrors()
-                .forEach(error ->
-                        errors.put(error.getField(), error.getDefaultMessage()));
+    private ResponseEntity<Map<String, Object>> errorResponse(
+            HttpStatus status,
+            String message
+    ) {
+        return new ResponseEntity<>(errorBody(status, message), status);
+    }
 
-        return new ResponseEntity<>(errors, HttpStatus.BAD_REQUEST);
+    private Map<String, Object> errorBody(HttpStatus status, String message) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("timestamp", LocalDateTime.now());
+        response.put("message", message);
+        response.put("status", status.value());
+        return response;
     }
 }

@@ -1,6 +1,7 @@
 package com.example.payment_service.controller;
 
 import com.example.payment_service.entity.Payment;
+import com.example.payment_service.dto.PaymentRequest;
 import com.example.payment_service.service.PaymentService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,8 +18,8 @@ public class PaymentController {
 
 
     @PostMapping
-    public Payment savePayment(@Valid @RequestBody Payment payment) {
-        return paymentService.savePayment(payment);
+    public Payment savePayment(@Valid @RequestBody PaymentRequest request) {
+        return paymentService.createPayment(request);
     }
 
 

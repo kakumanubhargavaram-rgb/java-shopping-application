@@ -4,7 +4,7 @@ import com.example.order_service.dto.ProductDTO;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.*;
 
-@FeignClient(name = "PRODUCT-SERVICE")
+@FeignClient(name = "PRODUCT-SERVICE", configuration = ProductFeignConfig.class)
 public interface ProductClient {
 
     @GetMapping("/products/{id}")

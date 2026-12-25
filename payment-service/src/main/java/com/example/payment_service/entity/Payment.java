@@ -1,5 +1,6 @@
 package com.example.payment_service.entity;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -17,6 +18,7 @@ public class Payment {
 
 
     @NotNull(message = "Order ID is required")
+    @Column(name = "order_id", nullable = false, unique = true)
     private Long orderId;
 
 

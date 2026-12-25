@@ -1,10 +1,17 @@
 package com.example.order_service.service;
 
 import com.example.order_service.client.ProductClient;
+import com.example.order_service.client.PaymentClient;
 import com.example.order_service.dto.ProductDTO;
+import com.example.order_service.dto.PaymentCreationRequest;
 import com.example.order_service.entity.Order;
+import com.example.order_service.exception.InsufficientStockException;
 import com.example.order_service.exception.OrderNotFoundException;
+import com.example.order_service.exception.PaymentCreationException;
+import com.example.order_service.exception.ProductNotFoundException;
+import com.example.order_service.exception.ProductServiceUnavailableException;
 import com.example.order_service.repository.OrderRepository;
+import feign.FeignException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -19,29 +26,58 @@ public class OrderService {
     @Autowired
     private ProductClient productClient;
 
+    @Autowired
+    private PaymentClient paymentClient;
+
     public Order saveOrder(Order order) {
 
-        // Get Product
-        ProductDTO product = productClient.getProductById(order.getProductId());
+        ProductDTO product;
+        try {
+            product = productClient.getProductById(order.getProductId());
+        } catch (FeignException.NotFound exception) {
+            throw new ProductNotFoundException(order.getProductId());
+        } catch (FeignException exception) {
+            throw new ProductServiceUnavailableException();
+        }
 
         if (product == null) {
-            throw new RuntimeException("Product not found");
+            throw new ProductNotFoundException(order.getProductId());
+        }
+
+        if (product.getPrice() == null || product.getQuantity() == null) {
+            throw new ProductServiceUnavailableException();
         }
 
         if (product.getQuantity() < order.getQuantity()) {
-            throw new RuntimeException("Insufficient stock");
+            throw new InsufficientStockException();
         }
 
-        // Reduce Product Stock
-        productClient.reduceQuantity(order.getProductId(), order.getQuantity());
+        try {
+            productClient.reduceQuantity(order.getProductId(), order.getQuantity());
+        } catch (FeignException.NotFound exception) {
+            throw new ProductNotFoundException(order.getProductId());
+        } catch (FeignException exception) {
+            throw new ProductServiceUnavailableException();
+        }
 
-        // Calculate Total Price
         order.setTotalPrice(product.getPrice() * order.getQuantity());
-
-        // Set Status
         order.setOrderStatus("PLACED");
 
-        return orderRepository.save(order);
+        Order savedOrder = orderRepository.save(order);
+
+        try {
+            paymentClient.createPayment(
+                    new PaymentCreationRequest(
+                            savedOrder.getId(),
+                            savedOrder.getTotalPrice(),
+                            "UNSELECTED"
+                    )
+            );
+        } catch (FeignException exception) {
+            throw new PaymentCreationException(savedOrder.getId(), exception.status());
+        }
+
+        return savedOrder;
     }
 
     public List<Order> getAllOrders() {
